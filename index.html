@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<title>سكينة | القرآن الكريم</title>
+<title>Scroll the Quran | تصفّح القرآن</title>
 <meta name="theme-color" content="#104c42">
 <meta name="description" content="اقرأ القرآن آيةً آية، وتابع مواقيت الصلاة في مدن السعودية وسجّل صلواتك على جهازك.">
 <link rel="apple-touch-icon" href="apple.png">
@@ -29,7 +29,7 @@
  <symbol id="tower" viewBox="0 0 30 180"><path fill="currentColor" d="M7 180V93L3 84h4V55L4 48h5V30L15 0l6 30v18h5l-3 7v29h4l-4 9v87Z"/></symbol>
 </svg>
 <main>
- <div class="brand"><img src="icon.svg" alt=""> سكينة</div>
+ <div class="brand"><img src="icon.svg" alt=""> تصفّح القرآن</div>
  <header>
   <button id="menu" aria-label="الإعدادات"><svg><use href="#settings"/></svg></button>
   <button id="sura">السور</button>
@@ -44,7 +44,7 @@
    <div id="cardPaper">
     <span id="cardTopic"></span>
     <h1 id="cardTitle"></h1>
-    <p id="cardText"></p>
+    <p id="cardText" dir="rtl" lang="ar"></p>
     <button id="cardRef"></button>
     <div class="prompt"><strong>للتدبّر</strong><p id="question"></p></div>
    </div>
@@ -77,7 +77,7 @@
    </svg>
   </div>
   <div class="meta"><button id="random" aria-label="آية عشوائية"><svg><use href="#dice"/></svg></button><span id="position"></span><button id="bookmark" aria-label="ضع علامة"><svg><use href="#mark"/></svg></button></div>
-  <article tabindex="0" aria-live="polite"><div><p id="verse">…</p><div id="ref"></div></div></article>
+  <article tabindex="0" aria-live="polite"><div><p id="verse" dir="rtl" lang="ar">…</p><div id="ref"></div></div></article>
   <div class="actions">
    <button id="like" aria-label="إعجاب"><svg><use href="#heart"/></svg></button>
    <button id="explain"><svg><use href="#book"/></svg> تفسير الآية</button>
@@ -132,6 +132,9 @@
 <script src="prayers.js"></script>
 <script src="studies.js"></script>
 <script src="plans.js"></script>
+<script src="names-en.js"></script>
+<script src="studies-en.js"></script>
+<script src="dev-en.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

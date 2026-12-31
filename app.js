@@ -1,9 +1,12 @@
 'use strict'
 const $ = id=>document.getElementById(id)
-const {names,indexFor,move,source}=Reader
+const {indexFor,move,source}=Reader
+const en=document.documentElement.lang==='en'
+const names=en?globalThis.EnglishNames.surahs:Reader.names
+const tr=(ar,eng)=>en?eng:ar
 const android=navigator.userAgent.includes('SakinaAndroid') || location.hostname==='appassets.androidplatform.net'
 if('serviceWorker' in navigator && !android && location.protocol!=='file:'){
-  navigator.serviceWorker.register('./sw.js').catch(()=>message('تعذّر تفعيل القراءة دون اتصال'))
+  navigator.serviceWorker.register('./sw.js').catch(()=>message(tr('تعذّر تفعيل القراءة دون اتصال','Offline reading unavailable')))
 }
 const dialog=document.querySelector('dialog'), article=document.querySelector('article')
 const toast=document.querySelector('output')
@@ -18,7 +21,7 @@ function load(key){
   try{return JSON.parse(localStorage.getItem(key))}catch{return null}
 }
 function save(key,value){
-  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{message('تعذّر الحفظ على هذا الجهاز');return false}
+  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{message(tr('تعذّر الحفظ على هذا الجهاز','Could not save on this device'));return false}
 }
 
 // Optional. Set to a GoatCounter site code only after configuring the account.
@@ -85,11 +88,12 @@ function run(uthmani,simple){
   let bookmark=load('bookmark')
   let pos=indexFor(rows,location.hash,load('last'))
   const seen=new Set()
-  const num=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])
-  const label=r=>`سورة ${names[r.s-1]} · ${num(r.v)}`
+  const num=n=>en?String(n):String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])
+  const label=r=>`${tr('سورة ','')}${names[r.s-1]} · ${num(r.v)}`
   const last=rows.filter((r,i)=>rows[i+1]?.s!==r.s)
   const tabs={read:'feed',discover:'discoverView',pray:'prayerView',journal:'calendarView',learn:'studyView'}
-  const studies=globalThis.Studies||[]
+  const studies=(globalThis.Studies||[]).map(c=>en?{...c,...globalThis.EnglishStudies[c.id],topic:c.topic}:c)
+  const topicName=topic=>en?globalThis.EnglishStudies[studies.find(c=>c.topic===topic)?.id]?.topic||topic:topic
   const programs=globalThis.StudyPlans||[]
   const byId=new Map(rows.map((r,i)=>[r.id,i]))
   const initialDiscover=studies.length&&!location.hash&&(new URLSearchParams(location.search).has('discover')||load('landing')==='discover'||load('last')===null)
@@ -145,11 +149,11 @@ function run(uthmani,simple){
     pos=next
     const r=rows[pos]
     $('verse').textContent=r.text
-    $('sura').textContent='سورة '+names[r.s-1]
+    $('sura').textContent=tr('سورة ','')+names[r.s-1]
     $('ref').textContent=label(r)
     const total=last[r.s-1].v
     document.querySelector('#rail i').style.width=`${100*r.v/total}%`
-    $('position').textContent=`الآية ${num(r.v)} من ${num(total)}`
+    $('position').textContent=tr(`الآية ${num(r.v)} من ${num(total)}`,`Verse ${r.v} of ${total}`)
     if(active!=='read')switchTab('read')
     article.scrollTop=0
     fit()
@@ -166,7 +170,7 @@ function run(uthmani,simple){
   document.fonts.ready.then(fit)
   function step(d){
     const next=move(pos,d)
-    if(next===pos)return message(d>0?'نهاية المصحف':'بداية المصحف')
+    if(next===pos)return message(d>0?tr('نهاية المصحف','End of Quran'):tr('بداية المصحف','Start of Quran'))
     show(next)
   }
   function scroll(d,pixels){
@@ -215,23 +219,23 @@ function run(uthmani,simple){
   $('bookmark').onclick=()=>{
     bookmark=bookmark===pos?null:pos
     flags()
-    message(bookmark===null?'أُزيلت العلامة':'حُفظت العلامة في القائمة')
+    message(bookmark===null?tr('أُزيلت العلامة','Bookmark removed'):tr('حُفظت العلامة في القائمة','Bookmarked in Settings'))
     save('bookmark',bookmark)
   }
   $('likes').onclick=()=>{
-    openPanel('المفضلة')
-    if(!likes.size)$('panel').textContent='اضغط على القلب بجانب الآية لحفظها هنا.'
+    openPanel(tr('المفضلة','Favorites'))
+    if(!likes.size)$('panel').textContent=tr('اضغط على القلب بجانب الآية لحفظها هنا.','Tap the heart next to a verse to save it here.')
     for(const n of [...likes].reverse())item(label(rows[n])+' — '+rows[n].text.slice(0,55)+(rows[n].text.length>55?'…':''),()=>show(n))
   }
   $('random').onclick=()=>show(Math.floor(Math.random()*rows.length))
   let lookup
   $('sura').onclick=()=>{
-    openPanel('السور والبحث')
+    openPanel(tr('السور والبحث','Find a verse'))
     lookup??=Reader.searchIndex(uthmani,simple)
     const field=document.createElement('input')
     field.type='search'
     field.id='search'
-    field.placeholder=simple.length?'سورة، كلمات من آية، أو ٢:٢٥٥':'سورة أو رقم آية أو نص بالرسم العثماني'
+    field.placeholder=en?'Surah, Arabic text or 2:255':simple.length?'سورة، كلمات من آية، أو ٢:٢٥٥':'سورة أو رقم آية أو نص بالرسم العثماني'
     field.setAttribute('aria-label',field.placeholder)
     const status=document.createElement('small')
     status.setAttribute('role','status')
@@ -240,15 +244,25 @@ function run(uthmani,simple){
     function render(offset=0){
       if(!offset){
         hits=lookup(field.value)
+        if(en&&/[a-z]/i.test(field.value)){
+          const clean=s=>s.toLowerCase().replace(/[^a-z]/g,'').replace(/^(al|an|ar|as|at|ad|az|ash)/,'')
+          const q=clean(field.value)
+          const verse=field.value.match(/(\d+)$/)?.[1]
+          hits=names.flatMap((name,i)=>{
+            const n=byId.get(`${i+1}:${verse||1}`)
+            return n!=null&&clean(name).includes(q)?[n]:[]
+          })
+        }
         while(status.nextSibling)status.nextSibling.remove()
         status.textContent=hits.length?`${num(hits.length)} ${field.value.trim()?'نتيجة':'سورة'}`:'لا توجد نتائج. جرّب رقم السورة والآية مثل ٢:٢٥٥.'
+        if(en)status.textContent=hits.length?`${hits.length} ${field.value.trim()?'matches':'surahs'}`:'No matches. Try 2:255.'
       }
       const end=offset+120
       for(const i of hits.slice(offset,end)){
         const r=rows[i]
         item(field.value.trim()?label(r)+' — '+r.text:`${num(r.s)}  ${names[r.s-1]}`,()=>show(i))
       }
-      if(hits.length>end)item('عرض المزيد',e=>{e.currentTarget.remove();render(end)})
+      if(hits.length>end)item(tr('عرض المزيد','Show more'),e=>{e.currentTarget.remove();render(end)})
     }
     field.oninput=()=>render()
     field.onkeydown=e=>{
@@ -260,33 +274,35 @@ function run(uthmani,simple){
   }
   function tafsirs(r){
     const url=`https://quran.com/ar/${r.id}/tafsirs/`
-    item('التفسير الميسر · Quran.com ↗',url+'ar-tafsir-muyassar')
-    item('تفسير السعدي · Quran.com ↗',url+'ar-tafseer-al-saddi')
+    item(tr('التفسير الميسر · Quran.com ↗','Al-Muyassar (Arabic) ↗'),url+'ar-tafsir-muyassar')
+    item(tr('تفسير السعدي · Quran.com ↗','As-Sa’di (Arabic) ↗'),url+'ar-tafseer-al-saddi')
   }
   function note(id){
-    openPanel('ملاحظتي · '+label(rows[byId.get(id)]))
+    openPanel(tr('ملاحظتي · ','My note · ')+label(rows[byId.get(id)]))
     const input=document.createElement('textarea')
     input.id='reflection'
     input.maxLength=3000
-    input.placeholder='اكتب ما تتأمله في هذه الآية…'
-    input.setAttribute('aria-label','ملاحظة شخصية')
+    input.placeholder=tr('اكتب ما تتأمله في هذه الآية…','Write your thoughts on this verse…')
+    input.dir='auto'
+    input.setAttribute('aria-label',tr('ملاحظة شخصية','Private note'))
     input.value=notes.get(id)||''
     const status=document.createElement('small')
     status.setAttribute('role','status')
-    status.textContent='تُحفظ تلقائيًا على هذا الجهاز فقط. امسح النص لحذف الملاحظة.'
+    status.textContent=tr('تُحفظ تلقائيًا على هذا الجهاز فقط. امسح النص لحذف الملاحظة.','Saved automatically on this device. Clear the text to delete.')
     input.oninput=()=>{
       if(input.value.trim())notes.set(id,input.value)
       else notes.delete(id)
       status.textContent=save('reflections',Object.fromEntries(notes))?
-        (notes.has(id)?'حُفظت على جهازك':'حُذفت الملاحظة'):'تعذّر الحفظ. انسخ نصّك قبل الإغلاق.'
+        (notes.has(id)?tr('حُفظت على جهازك','Saved on this device'):tr('حُذفت الملاحظة','Note deleted')):tr('تعذّر الحفظ. انسخ نصّك قبل الإغلاق.','Save failed. Copy your note before closing.')
     }
     $('panel').append(input,status)
-    item('قراءة الآية',()=>show(byId.get(id)))
+    item(tr('قراءة الآية','Read verse'),()=>show(byId.get(id)))
     input.focus()
   }
   function explore(r){
     track('tafsir')
     openPanel(label(r))
+    if(en)item('English translation · Quran.com ↗',`https://quran.com/en/${r.s}/${r.v}`)
     const card=cardsById.get(r.id)
     const section=(title,text)=>{
       const el=document.createElement('div')
@@ -296,16 +312,16 @@ function run(uthmani,simple){
       $('panel').append(el)
     }
     if(card){
-      section('معنى كلمة · '+card.word,card.meaning)
-      section('سؤال للتدبّر',card.question)
-      section('آيات ذات صلة','')
+      section(tr('معنى كلمة · ','Word · ')+card.word,card.meaning)
+      section(tr('سؤال للتدبّر','Reflect'),card.question)
+      section(tr('آيات ذات صلة','Related verses'),'')
       for(const id of card.related){
         const n=byId.get(id)
         item(label(rows[n])+' — '+rows[n].text,()=>show(n)).className='related'
       }
     }
-    item('اقرأ ما قبل الآية وما بعدها',()=>{
-      openPanel('السياق · '+label(r))
+    item(tr('اقرأ ما قبل الآية وما بعدها','See surrounding verses'),()=>{
+      openPanel(tr('السياق · ','Context · ')+label(r))
       const i=byId.get(r.id)
       for(let n=i-1;n<=i+1;n++){
         if(rows[n]?.s!==r.s)continue
@@ -313,11 +329,11 @@ function run(uthmani,simple){
         el.className='related'
         if(n===i)el.classList.add('currentVerse')
       }
-      item('العودة إلى الدراسة',()=>explore(r))
+      item(tr('العودة إلى الدراسة','Back to study'),()=>explore(r))
     })
-    item('اكتب ملاحظة خاصة',()=>note(r.id))
-    if(active==='discover')item('قراءة الآية في سياقها',()=>show(byId.get(r.id)))
-    section('التفسير','يفتح على موقع Quran.com ويتطلب اتصالًا بالإنترنت.')
+    item(tr('اكتب ملاحظة خاصة','Write a private note'),()=>note(r.id))
+    if(active==='discover')item(tr('قراءة الآية في سياقها','Open in Quran'),()=>show(byId.get(r.id)))
+    section(tr('التفسير','Tafsir'),tr('يفتح على موقع Quran.com ويتطلب اتصالًا بالإنترنت.','Opens on Quran.com. Internet required.'))
     tafsirs(r)
   }
   $('explain').onclick=()=>explore(rows[pos])
@@ -330,10 +346,10 @@ function run(uthmani,simple){
     try{
       if(navigator.share)return await navigator.share({text,url})
       await navigator.clipboard.writeText(text+'\n'+url)
-      message('تم النسخ')
+      message(tr('تم النسخ','Copied'))
     }catch(e){
       if(e.name==='AbortError')return
-      openPanel('مشاركة')
+      openPanel(tr('مشاركة','Share'))
       $('panel').textContent=text+' '+url
     }
   }
@@ -344,11 +360,11 @@ function run(uthmani,simple){
   }
   function drawCard(){
     const card=deck[cardIndex],r=rows[byId.get(card.id)]
-    $('counter').textContent=`${num(cardIndex+1)} من ${num(deck.length)}`
-    $('cardTopic').textContent=card.topic
+    $('counter').textContent=`${num(cardIndex+1)} ${tr('من','of')} ${num(deck.length)}`
+    $('cardTopic').textContent=topicName(card.topic)
     $('cardTitle').textContent=card.title
     $('cardText').textContent=r.text
-    $('cardRef').textContent=label(r)+'  ←'
+    $('cardRef').textContent=label(r)+tr('  ←','  →')
     $('question').textContent=card.question
     $('cardBody').scrollTop=0
     $('saveCard').setAttribute('aria-pressed',String(savedCards.has(card.id)))
@@ -361,7 +377,7 @@ function run(uthmani,simple){
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
       $('cardPaper').animate([{transform:`translateY(${delta*40}px)`,opacity:.35},{transform:'none',opacity:1}],{duration:225,easing:'cubic-bezier(.22,1,.36,1)'})
   }
-  for(const name of groups.keys())$('filter').add(new Option(name,name))
+  for(const name of groups.keys())$('filter').add(new Option(topicName(name),name))
   const previousTopic=load('discoverTopic')
   setDeck(groups.has(previousTopic)?previousTopic:'',load('discoverId'))
   $('filter').onchange=()=>{setDeck($('filter').value);drawCard()}
@@ -375,23 +391,23 @@ function run(uthmani,simple){
   function reviewWord(){
     const card=reviewQueue.shift()
     if(!card){
-      openPanel('انتهت المراجعة')
-      item('العودة إلى البطاقات',()=>switchTab('discover'))
+      openPanel(tr('انتهت المراجعة','Review complete'))
+      item(tr('العودة إلى البطاقات','Back to cards'),()=>switchTab('discover'))
       return
     }
-    openPanel('ما معنى «'+card.word+'»؟')
+    openPanel(tr('ما معنى «'+card.word+'»؟',`What does “${card.word}” mean?`))
     const verse=document.createElement('p')
     verse.className='related'
     verse.textContent=rows[byId.get(card.id)].text
     $('panel').append(verse)
-    item('أظهر المعنى',e=>{
+    item(tr('أظهر المعنى','Show meaning'),e=>{
       e.currentTarget.remove()
       const answer=document.createElement('p')
       answer.textContent=card.meaning
       $('panel').append(answer)
-      item('أتذكّر المعنى',reviewWord)
-      item('راجعها مرة أخرى',()=>{reviewQueue.push(card);reviewWord()})
-      item('إنهاء المراجعة',()=>dialog.close())
+      item(tr('أتذكّر المعنى','I remember'),reviewWord)
+      item(tr('راجعها مرة أخرى','Review again'),()=>{reviewQueue.push(card);reviewWord()})
+      item(tr('إنهاء المراجعة','End review'),()=>dialog.close())
     })
   }
   $('review').onclick=()=>{
@@ -407,10 +423,10 @@ function run(uthmani,simple){
   }
   $('cardText').ondblclick=()=>{if(!savedCards.has(deck[cardIndex].id))$('saveCard').click()}
   $('library').onclick=()=>{
-    openPanel('مكتبتي')
-    item('الآيات المفضلة · '+num(likes.size),$('likes').onclick)
+    openPanel(tr('مكتبتي','Library'))
+    item(tr('الآيات المفضلة · ','Favorite verses · ')+num(likes.size),$('likes').onclick)
     for(const id of [...savedCards].reverse()){
-      item('بطاقة · '+cardsById.get(id).title,()=>{
+      item(tr('بطاقة · ','Card · ')+cardsById.get(id).title,()=>{
         setDeck('',id)
         switchTab('discover')
       }).className='savedCard'
@@ -418,7 +434,7 @@ function run(uthmani,simple){
     for(const [id,text] of notes)item(label(rows[byId.get(id)])+' — '+text.slice(0,80),()=>note(id))
     if(!savedCards.size&&!notes.size){
       const hint=document.createElement('p')
-      hint.textContent='ستجد هنا البطاقات التي تحفظها وملاحظاتك الخاصة.'
+      hint.textContent=tr('ستجد هنا البطاقات التي تحفظها وملاحظاتك الخاصة.','Saved cards and private notes will appear here.')
       $('panel').append(hint)
     }
   }
@@ -454,33 +470,37 @@ function run(uthmani,simple){
     browse((e.key==='ArrowDown'?1:-1)*body.clientHeight*.7)
   })
   $('menu').onclick=()=>{
-    openPanel('سكينة')
-    item('المفضلة', $('likes').onclick)
-    if(Number.isInteger(bookmark)&&rows[bookmark])item('علامتي: '+label(rows[bookmark]),()=>show(bookmark))
-    item('البحث في القرآن وفهرس السور',$('sura').onclick)
-    if(simple.length)item(rows===uthmani?'التبديل إلى الرسم الإملائي':'التبديل إلى الرسم العثماني',()=>{
+    openPanel(tr('تصفّح القرآن','Scroll the Quran · Dev mode'))
+    if(globalThis.toggleLanguage)item(en?'Exit dev mode · العربية':'English · Dev mode',globalThis.toggleLanguage).id='langToggle'
+    item(tr('المفضلة','Favorites'), $('likes').onclick)
+    if(Number.isInteger(bookmark)&&rows[bookmark])item(tr('علامتي: ','Bookmark: ')+label(rows[bookmark]),()=>show(bookmark))
+    item(tr('البحث في القرآن وفهرس السور','Search Quran and browse surahs'),$('sura').onclick)
+    if(simple.length)item(rows===uthmani?tr('التبديل إلى الرسم الإملائي','Switch to Simple script'):tr('التبديل إلى الرسم العثماني','Switch to Uthmani script'),()=>{
       rows=rows===uthmani?simple:uthmani
       save('simple',rows===simple)
       if(active==='discover'){dialog.close();drawCard()}
       else show(pos)
     })
-    item('آية عشوائية',$('random').onclick)
-    item('طريقة القراءة',()=>{
-      openPanel('طريقة القراءة')
+    item(tr('آية عشوائية','Random verse'),$('random').onclick)
+    item(tr('طريقة القراءة','How to read'),()=>{
+      openPanel(tr('طريقة القراءة','How to read'))
+      if(en)return $('panel').textContent='Swipe up or down or use the arrows. Tap the heart to save favorites, or the bookmark to mark one place. Open Study verse for the English translation on Quran.com.'
       $('panel').textContent='اسحب لأعلى أو لأسفل للتنقّل بين الآيات، أو استخدم السهمين. اضغط على القلب لحفظ آيات متعددة وعلى العلامة لتحديد موضع واحد. روابط التفسير تفتح موقع Quran.com.'
     })
-    if(!android && location.protocol==='https:')item('إضافة إلى الشاشة الرئيسية',()=>{
-      openPanel('تثبيت سكينة')
+    if(!android && location.protocol==='https:')item(tr('إضافة إلى الشاشة الرئيسية','Add to Home Screen'),()=>{
+      openPanel(tr('تثبيت «تصفّح القرآن»','Install Scroll the Quran'))
+      if(en)return $('panel').textContent='In Chrome, use Install app or Add to Home Screen. In Safari on iPhone, choose Share → Add to Home Screen.'
       $('panel').textContent='في كروم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» من قائمة المتصفح. على آيفون افتح الموقع في سفاري، ثم اختر مشاركة ← إضافة إلى الشاشة الرئيسية.'
     })
-    item('النص القرآني: Tanzil Project · 1.1 · '+(rows===uthmani?'عثماني':'إملائي')+' ↗','https://tanzil.net/')
-    item('ترخيص النص · CC BY 3.0','https://tanzil.net/docs/Text_License')
-    item('الأذان · Jarih — Wikimedia Commons ↗','https://commons.wikimedia.org/wiki/File:Adhan_wiki.oga')
-    item('ترخيص الأذان · CC BY-SA 3.0 ↗','https://creativecommons.org/licenses/by-sa/3.0/')
-    item('خط أميري قرآن · OFL ↗','https://github.com/aliftype/amiri')
-    item('خط نوتو العربي · OFL ↗','https://github.com/notofonts/arabic')
-    item('الخصوصية',()=>{
-      openPanel('الخصوصية')
+    item(tr('النص القرآني: ','Quran: ')+'Tanzil Project · 1.1 · '+(rows===uthmani?tr('عثماني','Uthmani'):tr('إملائي','Simple'))+' ↗','https://tanzil.net/')
+    item(tr('ترخيص النص','Text license')+' · CC BY 3.0','https://tanzil.net/docs/Text_License')
+    item(tr('الأذان','Adhan')+' · Jarih — Wikimedia Commons ↗','https://commons.wikimedia.org/wiki/File:Adhan_wiki.oga')
+    item(tr('ترخيص الأذان','Adhan license')+' · CC BY-SA 3.0 ↗','https://creativecommons.org/licenses/by-sa/3.0/')
+    item(tr('خط أميري قرآن','Amiri Quran')+' · OFL ↗','https://github.com/aliftype/amiri')
+    item(tr('خط نوتو العربي','Noto Arabic')+' · OFL ↗','https://github.com/notofonts/arabic')
+    item(tr('الخصوصية','Privacy'),()=>{
+      openPanel(tr('الخصوصية','Privacy'))
+      if(en)return $('panel').textContent='City, prayer log, plans, saved cards, favorites, bookmark, notes and reading position stay on this device. Clearing site or app data removes them. Hosting providers may log connections. External sites have their own privacy policies.'+(counter?' GoatCounter records visit sources and actions without verse text or numbers.':'')
       $('panel').textContent='تُحفظ المدينة وسجلّ الصلاة وخطط القراءة والمفضلة والعلامة وموضع القراءة والبطاقات وملاحظاتك على جهازك فقط. مسح بيانات التطبيق أو الموقع يحذفها. قد يسجل المستضيف بيانات الاتصال. عند فتح رابط خارجي تنطبق سياسة الموقع الآخر.'+(counter?' نستخدم GoatCounter لإحصاء الزيارات والتفاعلات حسب مصدر الزيارة دون إرسال نص الآية أو رقمها.':'')
     })
   }
@@ -492,11 +512,11 @@ function run(uthmani,simple){
     b.onclick=handler
     return b
   }
-  const dateLabel=(date,options)=>new Date(date+'T12:00Z').toLocaleDateString('ar-SA-u-ca-gregory',{...options,timeZone:'Asia/Riyadh'})
+  const dateLabel=(date,options)=>new Date(date+'T12:00Z').toLocaleDateString(en?'en-GB':'ar-SA-u-ca-gregory',{...options,timeZone:'Asia/Riyadh'})
   const compact=d=>d.replaceAll('-','')
-  const prayerNames=['الفجر','الظهر','العصر','المغرب','العشاء']
+  const prayerNames=en?['Fajr','Dhuhr','Asr','Maghrib','Isha']:['الفجر','الظهر','العصر','المغرب','العشاء']
   let day=new Date(Date.now()+10800000).toISOString().slice(0,10),selected=day,month=compact(day)
-  programs.forEach((plan,i)=>$('program').add(new Option(plan.title,i+1)))
+  programs.forEach((plan,i)=>$('program').add(new Option(en?globalThis.EnglishNames.plans[i].title:plan.title,i+1)))
   $('program').value=String(programs[load('program')-1]?load('program'):0)
   $('program').onchange=()=>{save('program',+$('program').value);drawStudy()}
   switchTab('read')
@@ -511,12 +531,13 @@ function run(uthmani,simple){
     $('pray').disabled=$('journal').disabled=true
     $('learn').disabled=!globalThis.Calendar
     $('summary').hidden=true
-    message('تعذّر تحميل المواقيت والتقويم. أعد فتح الصفحة للمحاولة مجددًا.')
+    message(tr('تعذّر تحميل المواقيت والتقويم. أعد فتح الصفحة للمحاولة مجددًا.','Prayer times unavailable. Please reload.'))
     return
   }
   let city=Number(load('city'))
   if(!Number.isInteger(city)||!Prayers.cities[city])city=0
-  Prayers.cities.forEach((name,i)=>$('city').add(new Option(name,i)))
+  const cityNames=en?globalThis.EnglishNames.cities:Prayers.cities
+  cityNames.forEach((name,i)=>$('city').add(new Option(name,i)))
   $('city').value=city
   $('city').onchange=()=>{
     city=+$('city').value
@@ -553,7 +574,7 @@ function run(uthmani,simple){
     const cells=Calendar.month(month)
     $('month').textContent=dateLabel(cells.find(Boolean),{month:'long',year:'numeric'})
     $('dates').replaceChildren()
-    for(const name of ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت']){
+    for(const name of en?['Sun','Mon','Tue','Wed','Thu','Fri','Sat']:['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت']){
       const el=document.createElement('small')
       el.textContent=name
       $('dates').append(el)
@@ -568,7 +589,7 @@ function run(uthmani,simple){
       b.append(bar)
       $('dates').append(b)
     }
-    $('selected').textContent=dateLabel(selected,{day:'numeric',month:'long'})+' · '+num(Calendar.count(mask(selected)))+' من ٥'
+    $('selected').textContent=dateLabel(selected,{day:'numeric',month:'long'})+' · '+num(Calendar.count(mask(selected)))+tr(' من ٥',' of 5')
     checklist($('checks'),selected)
     $('later').disabled=month.slice(0,6)>=compact(day).slice(0,6)
     $('earlier').disabled=month.slice(0,6)<='190001'
@@ -583,9 +604,9 @@ function run(uthmani,simple){
   const audio=$('adhan')
   let sound=false,played='',currentMinute=''
   function soundLabel(){
-    $('enableSound').textContent=sound?'إيقاف الأذان التلقائي':'تفعيل الأذان لهذه الجلسة'
+    $('enableSound').textContent=sound?tr('إيقاف الأذان التلقائي','Disable automatic adhan'):tr('تفعيل الأذان لهذه الجلسة','Enable adhan for this session')
     $('enableSound').setAttribute('aria-pressed',String(sound))
-    $('soundInfo').textContent='يعمل تلقائيًا فقط ما دامت الصفحة مفتوحة ونشطة، وقد يمنعه المتصفح. لا يعمل في الخلفية. تسجيل Jarih، بترخيص CC BY-SA 3.0.'
+    $('soundInfo').textContent=tr('يعمل تلقائيًا فقط ما دامت الصفحة مفتوحة ونشطة، وقد يمنعه المتصفح. لا يعمل في الخلفية. تسجيل Jarih، بترخيص CC BY-SA 3.0.','Only plays while this page is open and active. Your browser may block playback. Recording by Jarih, CC BY-SA 3.0.')
   }
   if(audio.canPlayType('audio/ogg; codecs="vorbis"')){
     $('adhanBox').hidden=false
@@ -602,7 +623,7 @@ function run(uthmani,simple){
         audio.pause()
         audio.currentTime=0
         sound=true
-      }catch{message('تعذّر تشغيل الصوت')}
+      }catch{message(tr('تعذّر تشغيل الصوت','Audio unavailable'))}
       soundLabel()
     }
   }
@@ -621,10 +642,10 @@ function run(uthmani,simple){
     const time=next<0?Prayers.times(city,Calendar.today(new Date(+now+86400000)))[0]:times[next]
     const diff=minutes(time)-m+(next<0?1440:0)
     const title=prayerNames[Math.max(0,next)]
-    $('nextPrayer').textContent='الصلاة القادمة · '+title
+    $('nextPrayer').textContent=tr('الصلاة القادمة · ','Next prayer · ')+title
     $('nextTime').textContent=num(time)
-    $('until').textContent=`بعد ${num(Math.floor(diff/60))} س و${num(diff%60)} د`
-    $('summary').textContent=`${Prayers.cities[city]} · ${title} ${num(time)}`
+    $('until').textContent=en?`In ${Math.floor(diff/60)} h ${diff%60} min`:`بعد ${num(Math.floor(diff/60))} س و${num(diff%60)} د`
+    $('summary').textContent=`${cityNames[city]} · ${title} ${num(time)}`
     $('dateText').textContent=dateLabel(day,{day:'numeric',month:'long'})
     if(active==='pray')checklist($('times'),day,times,next)
     if(active==='journal' && selected===day)checklist($('checks'),day)
@@ -632,7 +653,7 @@ function run(uthmani,simple){
     if(ring && sound && played!==currentMinute && times.some(t=>minutes(t)===m) && !document.hidden){
       played=currentMinute
       audio.currentTime=0
-      audio.play().catch(()=>{sound=false;soundLabel();message('تعذّر تشغيل الأذان')})
+      audio.play().catch(()=>{sound=false;soundLabel();message(tr('تعذّر تشغيل الأذان','Adhan unavailable'))})
     }
   }
   $('summary').onclick=()=>switchTab('pray')
@@ -650,10 +671,10 @@ function run(uthmani,simple){
     if(studies.length){
       const dailyIndex=Math.floor(Date.parse(day)/86400000)
       const pick=mixed[dailyIndex%mixed.length]
-      $('lesson').textContent='تدبّر اليوم · '+pick.title
+      $('lesson').textContent=tr('تدبّر اليوم · ','Today’s reflection · ')+pick.title
       $('lesson').onclick=()=>{setDeck('',pick.id);switchTab('discover')}
       $('archive').onclick=()=>{
-        openPanel('تدبّر الأيام السابقة')
+        openPanel(tr('تدبّر الأيام السابقة','Past reflections'))
         for(let i=1;i<Math.min(31,mixed.length);i++){
           const date=new Date((dailyIndex-i)*86400000).toISOString().slice(0,10)
           const card=mixed[(dailyIndex-i)%mixed.length]
@@ -663,29 +684,30 @@ function run(uthmani,simple){
           })
         }
       }
-      $('review').textContent=savedCards.size?'راجع كلمات بطاقاتك المحفوظة':'راجع كلمات البطاقات'
+      $('review').textContent=savedCards.size?tr('راجع كلمات بطاقاتك المحفوظة','Review saved words'):tr('راجع كلمات البطاقات','Review vocabulary')
     }
     const program=programs[+$('program').value-1]
     const key=program?'plan:'+program.title:'plan'
     const done=(load(key)|0)&127
     const count=Calendar.count(done)
-    $('planStatus').textContent=num(count)+' من ٧'
+    $('planStatus').textContent=num(count)+tr(' من ٧',' of 7')
     $('planStatus').dataset.count=count
     $('plan').replaceChildren()
-    const days=program?.days||[93,94,97,103,112,113,114].map(s=>({id:s+':1',title:'سورة '+names[s-1]}))
+    const days=program?.days||[93,94,97,103,112,113,114].map(s=>({id:s+':1',title:tr('سورة ','Surah ')+names[s-1]}))
     days.forEach(({id,title},i)=>{
+      if(en&&program)title=globalThis.EnglishNames.plans[+$('program').value-1].days[i]
       const row=document.createElement('div')
       const read=button(`${num(i+1)} · ${title}`,()=>show(byId.get(id)))
       const check=button('',()=>{save(key,done^(1<<i));drawStudy()})
-      check.setAttribute('aria-label','أتممت قراءة '+title)
+      check.setAttribute('aria-label',tr('أتممت قراءة ','Completed: ')+title)
       check.setAttribute('aria-pressed',String(!!(done&(1<<i))))
       row.append(read,check)
       $('plan').append(row)
     })
     $('topics').replaceChildren()
     for(const [name,ids] of Object.entries({'الصبر':['2:153','2:155','16:127'],'الشكر':['14:7','2:152','31:12'],'الرحمة':['39:53','7:156','21:107'],'الدعاء':['2:186','40:60','25:74']})){
-      $('topics').append(button(name,()=>{
-        openPanel(name)
+      $('topics').append(button(topicName(name),()=>{
+        openPanel(topicName(name))
         for(const id of ids){
           const n=rows.findIndex(r=>r.id===id)
           item(label(rows[n]),()=>show(n))
@@ -705,8 +727,8 @@ const secondary=corpus('simple','simple.txt').catch(()=>[])
 corpus('embedded','quran.txt').then(async rows=>{
   const extra=await Promise.race([secondary,new Promise(resolve=>setTimeout(()=>resolve([]),3000))])
   run(rows,extra)
-  if(!extra.length)message('الرسم الإملائي غير متاح حاليًا. البحث بالرسم العثماني فقط.')
+  if(!extra.length)message(tr('الرسم الإملائي غير متاح حاليًا. البحث بالرسم العثماني فقط.','Only Uthmani script is available.'))
 }).catch(()=>{
-  $('verse').textContent='تعذّر تحميل النص. اضغط للمحاولة مجددًا.'
+  $('verse').textContent=tr('تعذّر تحميل النص. اضغط للمحاولة مجددًا.','Unable to load the text. Tap to retry.')
   $('verse').onclick=()=>location.reload()
 })
