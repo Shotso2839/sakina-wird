@@ -3,7 +3,7 @@
 // Bump VERSION when any precached file changes. The new cache is filled
 // completely before it replaces the previous version; a failed install leaves
 // the active worker and its cache untouched.
-const VERSION = 'r20261231.4'
+const VERSION = 'r20261231.6'
 const CACHE_PREFIX = 'sakina-offline-'
 const CACHE = CACHE_PREFIX + VERSION
 
@@ -18,6 +18,7 @@ const PRECACHE = [
   'reader.js',
   'app.js',
   'quran.txt',
+  'simple.txt',
   'amiri.woff2',
   'ui.woff2',
   'OFL-ui.txt',

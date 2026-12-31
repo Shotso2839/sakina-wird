@@ -6,6 +6,29 @@ globalThis.Reader = {
       return {id:`${s}:${v}`, s:+s, v:+v, text}
     })
   },
+  searchIndex(rows,alternate=[]) {
+    // Keep normalization isolated from the displayed and shared text.
+    const normalize=s=>s.replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632)
+      .replace(/\u0640|[\u064b-\u065f]|\u0670|[\u06d6-\u06ed]/g,'')
+      .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').trim().replace(/\s+/g,' ')
+    const names=this.names.map(normalize)
+    const starts=rows.flatMap((r,i)=>r.v===1?[i]:[])
+    const texts=rows.map((r,i)=>normalize(r.text)+'\n'+normalize(alternate[i]?.text||''))
+    return raw=>{
+      const q=normalize(raw)
+      if(!q)return starts
+      const ref=q.match(/^(.+?)\s*[:： ]\s*(\d+)$/)
+      if(ref || /^\d+$/.test(q)){
+        const key=ref?ref[1]:q
+        const s=/^\d+$/.test(key)?Number(key):names.indexOf(key)+1
+        const i=starts[s-1]+(ref?Number(ref[2]):1)-1
+        return rows[i]?.s===s?[i]:[]
+      }
+      const hits=new Set(starts.filter((_,i)=>names[i].includes(q)))
+      texts.forEach((text,i)=>{if(text.includes(q))hits.add(i)})
+      return [...hits]
+    }
+  },
   move: (i,delta)=>Math.max(0,Math.min(6235,i+delta)),
   indexFor(rows,hash,saved) {
     const i=rows.findIndex(r=>r.id===hash.slice(1))

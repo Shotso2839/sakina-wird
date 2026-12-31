@@ -54,7 +54,7 @@ function item(label,action){
   el.textContent=label
   if(typeof action==='string'){
     el.href=action
-    el.target='_blank'
+    if(!android)el.target='_blank'
     el.rel='noopener noreferrer'
   }else el.onclick=action
   $('panel').append(el)
@@ -75,8 +75,10 @@ $('theme').onclick=()=>{
   theme(dark)
   save('dark',dark)
 }
-function run(rows){
-  if(rows.length!==6236)throw Error('Incomplete Quran')
+function run(uthmani,simple){
+  if(uthmani.length!==6236)throw Error('Incomplete Quran')
+  if(simple.length!==uthmani.length||!simple.every((r,i)=>r.id===uthmani[i].id&&r.text))simple=[]
+  let rows=simple.length&&load('simple')===true?simple:uthmani
   const saved=load('likes')
   const likes=new Set(Array.isArray(saved)?saved.filter(n=>Number.isInteger(n)&&rows[n]):[])
   let bookmark=load('bookmark')
@@ -197,9 +199,39 @@ function run(rows){
     for(const n of [...likes].reverse())item(label(rows[n])+' — '+rows[n].text.slice(0,55)+(rows[n].text.length>55?'…':''),()=>show(n))
   }
   $('random').onclick=()=>show(Math.floor(Math.random()*rows.length))
+  let lookup
   $('sura').onclick=()=>{
-    openPanel('السور')
-    names.forEach((name,i)=>item(`${num(i+1)}  ${name}`,()=>show(i?rows.indexOf(last[i-1])+1:0)))
+    openPanel('السور والبحث')
+    lookup??=Reader.searchIndex(uthmani,simple)
+    const field=document.createElement('input')
+    field.type='search'
+    field.id='search'
+    field.placeholder=simple.length?'سورة، كلمات من آية، أو ٢:٢٥٥':'سورة أو رقم آية أو نص بالرسم العثماني'
+    field.setAttribute('aria-label',field.placeholder)
+    const status=document.createElement('small')
+    status.setAttribute('role','status')
+    $('panel').append(field,status)
+    let hits
+    function render(offset=0){
+      if(!offset){
+        hits=lookup(field.value)
+        while(status.nextSibling)status.nextSibling.remove()
+        status.textContent=hits.length?`${num(hits.length)} ${field.value.trim()?'نتيجة':'سورة'}`:'لا توجد نتائج. جرّب رقم السورة والآية مثل ٢:٢٥٥.'
+      }
+      const end=offset+120
+      for(const i of hits.slice(offset,end)){
+        const r=rows[i]
+        item(field.value.trim()?label(r)+' — '+r.text:`${num(r.s)}  ${names[r.s-1]}`,()=>show(i))
+      }
+      if(hits.length>end)item('عرض المزيد',e=>{e.currentTarget.remove();render(end)})
+    }
+    field.oninput=()=>render()
+    field.onkeydown=e=>{
+      if(e.key!=='Enter'||e.isComposing)return
+      e.preventDefault()
+      if(hits.length)show(hits[0])
+    }
+    render()
   }
   $('explain').onclick=()=>{
     track('tafsir')
@@ -227,7 +259,12 @@ function run(rows){
     openPanel('سكينة')
     item('المفضلة', $('likes').onclick)
     if(Number.isInteger(bookmark)&&rows[bookmark])item('علامتي: '+label(rows[bookmark]),()=>show(bookmark))
-    item('فهرس السور',$('sura').onclick)
+    item('البحث في القرآن وفهرس السور',$('sura').onclick)
+    if(simple.length)item(rows===uthmani?'التبديل إلى الرسم الإملائي':'التبديل إلى الرسم العثماني',()=>{
+      rows=rows===uthmani?simple:uthmani
+      save('simple',rows===simple)
+      show(pos)
+    })
     item('آية عشوائية',$('random').onclick)
     item('طريقة القراءة',()=>{
       openPanel('طريقة القراءة')
@@ -237,7 +274,7 @@ function run(rows){
       openPanel('تثبيت سكينة')
       $('panel').textContent='في كروم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» من قائمة المتصفح. على آيفون افتح الموقع في سفاري، ثم اختر مشاركة ← إضافة إلى الشاشة الرئيسية.'
     })
-    item('النص القرآني: Tanzil Project · 1.1 ↗','https://tanzil.net/')
+    item('النص القرآني: Tanzil Project · 1.1 · '+(rows===uthmani?'عثماني':'إملائي')+' ↗','https://tanzil.net/')
     item('ترخيص النص · CC BY 3.0','https://tanzil.net/docs/Text_License')
     item('الأذان · Jarih — Wikimedia Commons ↗','https://commons.wikimedia.org/wiki/File:Adhan_wiki.oga')
     item('ترخيص الأذان · CC BY-SA 3.0 ↗','https://creativecommons.org/licenses/by-sa/3.0/')
@@ -259,7 +296,21 @@ function run(rows){
   const dateLabel=(date,options)=>new Date(date+'T12:00Z').toLocaleDateString('ar-SA-u-ca-gregory',{...options,timeZone:'Asia/Riyadh'})
   const compact=d=>d.replaceAll('-','')
   const prayerNames=['الفجر','الظهر','العصر','المغرب','العشاء']
-  let day=Calendar.today(),selected=day,month=compact(day)
+  let day=new Date(Date.now()+10800000).toISOString().slice(0,10),selected=day,month=compact(day)
+  switchTab('read')
+  show(pos)
+  track('open')
+  try{
+    if(!globalThis.Calendar)throw Error('calendar unavailable')
+    if(!globalThis.Prayers)throw Error('schedule unavailable')
+    Prayers.times(0,day)
+  }catch{
+    $('pray').disabled=$('journal').disabled=true
+    $('learn').disabled=!globalThis.Calendar
+    $('summary').hidden=true
+    message('تعذّر تحميل المواقيت والتقويم. أعد فتح الصفحة للمحاولة مجددًا.')
+    return
+  }
   let city=Number(load('city'))
   if(!Number.isInteger(city)||!Prayers.cities[city])city=0
   Prayers.cities.forEach((name,i)=>$('city').add(new Option(name,i)))
@@ -416,12 +467,19 @@ function run(rows){
     }
   }
   updatePrayer()
-  switchTab('read')
-  show(pos)
-  track('open')
 }
-const textSource=$('embedded') ? Promise.resolve($('embedded').textContent) : fetch('quran.txt').then(r=>r.text())
-textSource.then(t=>run(Reader.parse(t))).catch(()=>{
+async function corpus(id,path){
+  if($(id))return Reader.parse($(id).textContent)
+  const response=await fetch(path)
+  if(!response.ok)throw Error('Missing '+path)
+  return Reader.parse(await response.text())
+}
+const secondary=corpus('simple','simple.txt').catch(()=>[])
+corpus('embedded','quran.txt').then(async rows=>{
+  const extra=await Promise.race([secondary,new Promise(resolve=>setTimeout(()=>resolve([]),3000))])
+  run(rows,extra)
+  if(!extra.length)message('الرسم الإملائي غير متاح حاليًا. البحث بالرسم العثماني فقط.')
+}).catch(()=>{
   $('verse').textContent='تعذّر تحميل النص. اضغط للمحاولة مجددًا.'
   $('verse').onclick=()=>location.reload()
 })
