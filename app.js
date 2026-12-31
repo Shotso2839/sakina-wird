@@ -18,7 +18,7 @@ function load(key){
   try{return JSON.parse(localStorage.getItem(key))}catch{return null}
 }
 function save(key,value){
-  try{localStorage.setItem(key,JSON.stringify(value))}catch{message('تعذّر الحفظ على هذا الجهاز')}
+  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{message('تعذّر الحفظ على هذا الجهاز');return false}
 }
 
 // Optional. Set to a GoatCounter site code only after configuring the account.
@@ -58,6 +58,7 @@ function item(label,action){
     el.rel='noopener noreferrer'
   }else el.onclick=action
   $('panel').append(el)
+  return el
 }
 $('close').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog) {
@@ -87,7 +88,28 @@ function run(uthmani,simple){
   const num=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])
   const label=r=>`سورة ${names[r.s-1]} · ${num(r.v)}`
   const last=rows.filter((r,i)=>rows[i+1]?.s!==r.s)
-  const tabs={read:'feed',pray:'prayerView',journal:'calendarView',learn:'studyView'}
+  const tabs={read:'feed',discover:'discoverView',pray:'prayerView',journal:'calendarView',learn:'studyView'}
+  const studies=globalThis.Studies||[]
+  const programs=globalThis.StudyPlans||[]
+  const byId=new Map(rows.map((r,i)=>[r.id,i]))
+  const initialDiscover=studies.length&&!location.hash&&(new URLSearchParams(location.search).has('discover')||load('landing')==='discover'||load('last')===null)
+  $('discover').hidden=!studies.length
+  const cardsById=new Map(studies.map(c=>[c.id,c]))
+  const storedCards=load('savedCards')
+  const savedCards=new Set(Array.isArray(storedCards)?storedCards.filter(id=>cardsById.has(id)):[])
+  const savedNotes=load('reflections')
+  const notes=new Map(Object.entries(savedNotes||{}).filter(([id,text])=>byId.has(id)&&typeof text==='string'))
+  // Alternate topics without changing the order of the Quran reader.
+  const groups=new Map()
+  for(const card of studies){
+    if(!groups.has(card.topic))groups.set(card.topic,[])
+    groups.get(card.topic).push(card)
+  }
+  const mixed=[]
+  for(let i=0;mixed.length<studies.length;i++){
+    for(const group of groups.values())if(group[i])mixed.push(group[i])
+  }
+  let deck=mixed,cardIndex=0
   let active='read'
   function switchTab(tab){
     dialog.close()
@@ -101,6 +123,8 @@ function run(uthmani,simple){
     $('pageTitle').hidden=tab==='read'
     $('pageTitle').textContent=$(tab).textContent
     if(tab==='read')fit()
+    if(tab==='discover')drawCard()
+    if(tab==='discover'||tab==='read')save('landing',tab)
     if(tab==='journal')drawCalendar()
     if(tab==='pray')updatePrayer()
     if(tab==='learn')drawStudy()
@@ -187,6 +211,7 @@ function run(uthmani,simple){
     flags()
     save('likes',[...likes])
   }
+  $('verse').ondblclick=()=>{if(!likes.has(pos))$('like').click()}
   $('bookmark').onclick=()=>{
     bookmark=bookmark===pos?null:pos
     flags()
@@ -233,16 +258,73 @@ function run(uthmani,simple){
     }
     render()
   }
-  $('explain').onclick=()=>{
-    track('tafsir')
-    openPanel(label(rows[pos]))
-    const url=`https://quran.com/ar/${rows[pos].id}/tafsirs/`
+  function tafsirs(r){
+    const url=`https://quran.com/ar/${r.id}/tafsirs/`
     item('التفسير الميسر · Quran.com ↗',url+'ar-tafsir-muyassar')
     item('تفسير السعدي · Quran.com ↗',url+'ar-tafseer-al-saddi')
   }
-  $('share').onclick=async()=>{
+  function note(id){
+    openPanel('ملاحظتي · '+label(rows[byId.get(id)]))
+    const input=document.createElement('textarea')
+    input.id='reflection'
+    input.maxLength=3000
+    input.placeholder='اكتب ما تتأمله في هذه الآية…'
+    input.setAttribute('aria-label','ملاحظة شخصية')
+    input.value=notes.get(id)||''
+    const status=document.createElement('small')
+    status.setAttribute('role','status')
+    status.textContent='تُحفظ تلقائيًا على هذا الجهاز فقط. امسح النص لحذف الملاحظة.'
+    input.oninput=()=>{
+      if(input.value.trim())notes.set(id,input.value)
+      else notes.delete(id)
+      status.textContent=save('reflections',Object.fromEntries(notes))?
+        (notes.has(id)?'حُفظت على جهازك':'حُذفت الملاحظة'):'تعذّر الحفظ. انسخ نصّك قبل الإغلاق.'
+    }
+    $('panel').append(input,status)
+    item('قراءة الآية',()=>show(byId.get(id)))
+    input.focus()
+  }
+  function explore(r){
+    track('tafsir')
+    openPanel(label(r))
+    const card=cardsById.get(r.id)
+    const section=(title,text)=>{
+      const el=document.createElement('div')
+      const heading=document.createElement('strong')
+      heading.textContent=title
+      el.append(heading,document.createElement('br'),text)
+      $('panel').append(el)
+    }
+    if(card){
+      section('معنى كلمة · '+card.word,card.meaning)
+      section('سؤال للتدبّر',card.question)
+      section('آيات ذات صلة','')
+      for(const id of card.related){
+        const n=byId.get(id)
+        item(label(rows[n])+' — '+rows[n].text,()=>show(n)).className='related'
+      }
+    }
+    item('اقرأ ما قبل الآية وما بعدها',()=>{
+      openPanel('السياق · '+label(r))
+      const i=byId.get(r.id)
+      for(let n=i-1;n<=i+1;n++){
+        if(rows[n]?.s!==r.s)continue
+        const el=item(label(rows[n])+' — '+rows[n].text,()=>show(n))
+        el.className='related'
+        if(n===i)el.classList.add('currentVerse')
+      }
+      item('العودة إلى الدراسة',()=>explore(r))
+    })
+    item('اكتب ملاحظة خاصة',()=>note(r.id))
+    if(active==='discover')item('قراءة الآية في سياقها',()=>show(byId.get(r.id)))
+    section('التفسير','يفتح على موقع Quran.com ويتطلب اتصالًا بالإنترنت.')
+    tafsirs(r)
+  }
+  $('explain').onclick=()=>explore(rows[pos])
+  $('share').onclick=()=>share(rows[pos])
+  async function share(r){
     track('share')
-    const r=rows[pos], text=r.text+'\n'+label(r)
+    const text=r.text+'\n'+label(r)
     const base=location.protocol==='file:'||android?'https://shotso2839.github.io/sakina-wird/':location.origin+location.pathname
     const url=`${base}?utm_source=share#${r.id}`
     try{
@@ -255,6 +337,122 @@ function run(uthmani,simple){
       $('panel').textContent=text+' '+url
     }
   }
+  function setDeck(topic,id){
+    $('filter').value=topic
+    deck=groups.get(topic)||mixed
+    cardIndex=Math.max(0,deck.findIndex(c=>c.id===id))
+  }
+  function drawCard(){
+    const card=deck[cardIndex],r=rows[byId.get(card.id)]
+    $('counter').textContent=`${num(cardIndex+1)} من ${num(deck.length)}`
+    $('cardTopic').textContent=card.topic
+    $('cardTitle').textContent=card.title
+    $('cardText').textContent=r.text
+    $('cardRef').textContent=label(r)+'  ←'
+    $('question').textContent=card.question
+    $('cardBody').scrollTop=0
+    $('saveCard').setAttribute('aria-pressed',String(savedCards.has(card.id)))
+    save('discoverId',card.id)
+    save('discoverTopic',$('filter').value)
+  }
+  function turn(delta){
+    cardIndex=(cardIndex+delta+deck.length)%deck.length
+    drawCard()
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      $('cardPaper').animate([{transform:`translateY(${delta*40}px)`,opacity:.35},{transform:'none',opacity:1}],{duration:225,easing:'cubic-bezier(.22,1,.36,1)'})
+  }
+  for(const name of groups.keys())$('filter').add(new Option(name,name))
+  const previousTopic=load('discoverTopic')
+  setDeck(groups.has(previousTopic)?previousTopic:'',load('discoverId'))
+  $('filter').onchange=()=>{setDeck($('filter').value);drawCard()}
+  $('cardPrev').onclick=()=>turn(-1)
+  $('cardNext').onclick=()=>turn(1)
+  $('cardRef').onclick=()=>show(byId.get(deck[cardIndex].id))
+  $('deeper').onclick=()=>explore(rows[byId.get(deck[cardIndex].id)])
+  $('sendCard').onclick=()=>share(rows[byId.get(deck[cardIndex].id)])
+  $('writeNote').onclick=()=>note(deck[cardIndex].id)
+  let reviewQueue=[]
+  function reviewWord(){
+    const card=reviewQueue.shift()
+    if(!card){
+      openPanel('انتهت المراجعة')
+      item('العودة إلى البطاقات',()=>switchTab('discover'))
+      return
+    }
+    openPanel('ما معنى «'+card.word+'»؟')
+    const verse=document.createElement('p')
+    verse.className='related'
+    verse.textContent=rows[byId.get(card.id)].text
+    $('panel').append(verse)
+    item('أظهر المعنى',e=>{
+      e.currentTarget.remove()
+      const answer=document.createElement('p')
+      answer.textContent=card.meaning
+      $('panel').append(answer)
+      item('أتذكّر المعنى',reviewWord)
+      item('راجعها مرة أخرى',()=>{reviewQueue.push(card);reviewWord()})
+      item('إنهاء المراجعة',()=>dialog.close())
+    })
+  }
+  $('review').onclick=()=>{
+    reviewQueue=(savedCards.size?[...savedCards].map(id=>cardsById.get(id)):deck).slice(0,7)
+    reviewWord()
+  }
+  $('saveCard').onclick=()=>{
+    const id=deck[cardIndex].id
+    if(savedCards.has(id))savedCards.delete(id)
+    else savedCards.add(id)
+    save('savedCards',[...savedCards])
+    $('saveCard').setAttribute('aria-pressed',String(savedCards.has(id)))
+  }
+  $('cardText').ondblclick=()=>{if(!savedCards.has(deck[cardIndex].id))$('saveCard').click()}
+  $('library').onclick=()=>{
+    openPanel('مكتبتي')
+    item('الآيات المفضلة · '+num(likes.size),$('likes').onclick)
+    for(const id of [...savedCards].reverse()){
+      item('بطاقة · '+cardsById.get(id).title,()=>{
+        setDeck('',id)
+        switchTab('discover')
+      }).className='savedCard'
+    }
+    for(const [id,text] of notes)item(label(rows[byId.get(id)])+' — '+text.slice(0,80),()=>note(id))
+    if(!savedCards.size&&!notes.size){
+      const hint=document.createElement('p')
+      hint.textContent='ستجد هنا البطاقات التي تحفظها وملاحظاتك الخاصة.'
+      $('panel').append(hint)
+    }
+  }
+  const body=$('cardBody')
+  let origin=null,lastWheel=0
+  function browse(amount){
+    const remaining=amount>0?body.scrollHeight-body.clientHeight-body.scrollTop:body.scrollTop
+    if(remaining>2)body.scrollTop+=Math.sign(amount)*Math.min(Math.abs(amount),body.clientHeight*.8)
+    else turn(Math.sign(amount))
+  }
+  body.onpointerdown=e=>{
+    origin=null
+    if(!e.isPrimary||e.target.closest('button'))return
+    origin=e.clientY
+  }
+  body.onpointercancel=()=>origin=null
+  body.onpointerup=e=>{
+    if(origin===null||!e.isPrimary)return
+    const dy=origin-e.clientY
+    origin=null
+    if(Math.abs(dy)>36)browse(dy)
+  }
+  body.addEventListener('wheel',e=>{
+    if(e.ctrlKey||!e.deltaY)return
+    e.preventDefault()
+    const now=Date.now()
+    if(now-lastWheel>180)browse(Math.sign(e.deltaY)*body.clientHeight*.7)
+    lastWheel=now
+  },{passive:false})
+  document.addEventListener('keydown',e=>{
+    if(active!=='discover'||dialog.open||e.target.tagName==='SELECT'||!['ArrowDown','ArrowUp'].includes(e.key))return
+    e.preventDefault()
+    browse((e.key==='ArrowDown'?1:-1)*body.clientHeight*.7)
+  })
   $('menu').onclick=()=>{
     openPanel('سكينة')
     item('المفضلة', $('likes').onclick)
@@ -263,7 +461,8 @@ function run(uthmani,simple){
     if(simple.length)item(rows===uthmani?'التبديل إلى الرسم الإملائي':'التبديل إلى الرسم العثماني',()=>{
       rows=rows===uthmani?simple:uthmani
       save('simple',rows===simple)
-      show(pos)
+      if(active==='discover'){dialog.close();drawCard()}
+      else show(pos)
     })
     item('آية عشوائية',$('random').onclick)
     item('طريقة القراءة',()=>{
@@ -282,7 +481,7 @@ function run(uthmani,simple){
     item('خط نوتو العربي · OFL ↗','https://github.com/notofonts/arabic')
     item('الخصوصية',()=>{
       openPanel('الخصوصية')
-      $('panel').textContent='تُحفظ المدينة وسجلّ الصلاة وخطة القراءة والمفضلة والعلامة وموضع القراءة على جهازك فقط. مسح بيانات التطبيق أو الموقع يحذفها. قد يسجل المستضيف بيانات الاتصال. عند فتح رابط خارجي تنطبق سياسة الموقع الآخر.'+(counter?' نستخدم GoatCounter لإحصاء الزيارات والتفاعلات حسب مصدر الزيارة دون إرسال نص الآية أو رقمها.':'')
+      $('panel').textContent='تُحفظ المدينة وسجلّ الصلاة وخطط القراءة والمفضلة والعلامة وموضع القراءة والبطاقات وملاحظاتك على جهازك فقط. مسح بيانات التطبيق أو الموقع يحذفها. قد يسجل المستضيف بيانات الاتصال. عند فتح رابط خارجي تنطبق سياسة الموقع الآخر.'+(counter?' نستخدم GoatCounter لإحصاء الزيارات والتفاعلات حسب مصدر الزيارة دون إرسال نص الآية أو رقمها.':'')
     })
   }
   $('next').onclick=()=>scroll(1,article.clientHeight*.8)
@@ -297,8 +496,12 @@ function run(uthmani,simple){
   const compact=d=>d.replaceAll('-','')
   const prayerNames=['الفجر','الظهر','العصر','المغرب','العشاء']
   let day=new Date(Date.now()+10800000).toISOString().slice(0,10),selected=day,month=compact(day)
+  programs.forEach((plan,i)=>$('program').add(new Option(plan.title,i+1)))
+  $('program').value=String(programs[load('program')-1]?load('program'):0)
+  $('program').onchange=()=>{save('program',+$('program').value);drawStudy()}
   switchTab('read')
   show(pos)
+  if(initialDiscover)switchTab('discover')
   track('open')
   try{
     if(!globalThis.Calendar)throw Error('calendar unavailable')
@@ -443,14 +646,38 @@ function run(uthmani,simple){
     const daily=Math.floor(Date.parse(day)/86400000)%rows.length
     $('daily').querySelector('strong').textContent=label(rows[daily])
     $('daily').onclick=()=>show(daily)
-    const done=(load('plan')|0)&127
-    $('planStatus').textContent=num(Calendar.count(done))+' من ٧'
+    $('archive').hidden=$('review').hidden=$('lesson').hidden=!studies.length
+    if(studies.length){
+      const dailyIndex=Math.floor(Date.parse(day)/86400000)
+      const pick=mixed[dailyIndex%mixed.length]
+      $('lesson').textContent='تدبّر اليوم · '+pick.title
+      $('lesson').onclick=()=>{setDeck('',pick.id);switchTab('discover')}
+      $('archive').onclick=()=>{
+        openPanel('تدبّر الأيام السابقة')
+        for(let i=1;i<Math.min(31,mixed.length);i++){
+          const date=new Date((dailyIndex-i)*86400000).toISOString().slice(0,10)
+          const card=mixed[(dailyIndex-i)%mixed.length]
+          item(dateLabel(date,{day:'numeric',month:'long'})+' · '+card.title,()=>{
+            setDeck('',card.id)
+            switchTab('discover')
+          })
+        }
+      }
+      $('review').textContent=savedCards.size?'راجع كلمات بطاقاتك المحفوظة':'راجع كلمات البطاقات'
+    }
+    const program=programs[+$('program').value-1]
+    const key=program?'plan:'+program.title:'plan'
+    const done=(load(key)|0)&127
+    const count=Calendar.count(done)
+    $('planStatus').textContent=num(count)+' من ٧'
+    $('planStatus').dataset.count=count
     $('plan').replaceChildren()
-    ;[93,94,97,103,112,113,114].forEach((s,i)=>{
+    const days=program?.days||[93,94,97,103,112,113,114].map(s=>({id:s+':1',title:'سورة '+names[s-1]}))
+    days.forEach(({id,title},i)=>{
       const row=document.createElement('div')
-      const read=button(`${num(i+1)} · سورة ${names[s-1]}`,()=>show(rows.findIndex(r=>r.s===s)))
-      const check=button('',()=>{save('plan',done^(1<<i));drawStudy()})
-      check.setAttribute('aria-label','أتممت سورة '+names[s-1])
+      const read=button(`${num(i+1)} · ${title}`,()=>show(byId.get(id)))
+      const check=button('',()=>{save(key,done^(1<<i));drawStudy()})
+      check.setAttribute('aria-label','أتممت قراءة '+title)
       check.setAttribute('aria-pressed',String(!!(done&(1<<i))))
       row.append(read,check)
       $('plan').append(row)

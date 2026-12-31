@@ -35,8 +35,28 @@
   <button id="sura">السور</button>
   <b id="pageTitle" hidden></b>
   <button id="theme" aria-label="الوضع الليلي">☾</button>
+  <button id="library" aria-label="مكتبتي"><svg><use href="#mark"/></svg></button>
   <button id="likes" aria-label="المفضلة"><svg><use href="#heart"/></svg></button>
  </header>
+ <section id="discoverView" class="view" hidden>
+  <div class="deckbar"><select id="filter" aria-label="اختر موضوعًا"><option value="">كل المواضيع</option></select><small id="counter"></small></div>
+  <div id="cardBody" tabindex="0" aria-live="polite">
+   <div id="cardPaper">
+    <span id="cardTopic"></span>
+    <h1 id="cardTitle"></h1>
+    <p id="cardText"></p>
+    <button id="cardRef"></button>
+    <div class="prompt"><strong>للتدبّر</strong><p id="question"></p></div>
+   </div>
+  </div>
+  <div class="tools">
+   <button id="saveCard" aria-label="حفظ البطاقة"><svg><use href="#heart"/></svg></button>
+   <button id="writeNote" aria-label="ملاحظة خاصة"><svg><use href="#bubble"/></svg></button>
+   <button id="deeper">استكشف الآية</button>
+   <button id="sendCard" aria-label="مشاركة الآية"><svg><use href="#send"/></svg></button>
+  </div>
+  <div class="deckbar"><button id="cardPrev" aria-label="البطاقة السابقة"><svg><use href="#up"/></svg></button><small>اسحب لأعلى للبطاقة التالية</small><button id="cardNext" aria-label="البطاقة التالية"><svg><use href="#down"/></svg></button></div>
+ </section>
  <section id="feed" class="view">
   <div id="rail"><i></i></div>
   <div class="scenery" aria-hidden="true">
@@ -88,17 +108,20 @@
  </section>
  <section id="studyView" class="view" hidden>
   <button id="daily" class="hero"><span>آية اليوم</span><strong></strong><span>اقرأ الآن ←</span></button>
-  <h2>خطة سبعة أيام <small id="planStatus"></small></h2>
-  <p class="note">سورة قصيرة كل يوم. اختر يومًا للقراءة، ثم سجّل إتمامك هنا.</p>
+  <div class="list studyTools"><button id="lesson"></button><button id="archive">تدبّر الأيام السابقة</button><button id="review"></button></div>
+  <h2>خطط القراءة <small id="planStatus"></small></h2>
+  <select id="program" aria-label="اختر خطة القراءة"><option value="0">سبع سور قصيرة</option></select>
+  <p class="note">اختر يومًا للقراءة، ثم سجّل إتمامك هنا.</p>
   <div id="plan" class="list"></div>
   <h2>استكشف حسب الموضوع</h2>
   <div id="topics"></div>
  </section>
  <nav>
+  <button id="discover"><svg><use href="#star"/></svg>اكتشف</button>
   <button id="read"><svg><use href="#book"/></svg>القرآن</button>
   <button id="pray"><svg><use href="#mosque"/></svg>الصلاة</button>
   <button id="journal"><svg><use href="#cal"/></svg>التقويم</button>
-  <button id="learn"><svg><use href="#star"/></svg>تعلّم</button>
+  <button id="learn"><svg><use href="#home"/></svg>تعلّم</button>
  </nav>
  <button id="summary"></button>
  <output hidden></output>
@@ -107,6 +130,8 @@
 <script src="reader.js"></script>
 <script src="calendar.js"></script>
 <script src="prayers.js"></script>
+<script src="studies.js"></script>
+<script src="plans.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
