@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>سكينة | القرآن الكريم</title>
+<meta name="theme-color" content="#104c42">
+<meta name="description" content="اقرأ القرآن آيةً آية، وتابع مواقيت الصلاة في مدن السعودية وسجّل صلواتك على جهازك.">
+<link rel="apple-touch-icon" href="apple.png">
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+ <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15"/></symbol>
+ <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z"/></symbol>
+ <symbol id="mark" viewBox="0 0 24 24"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z"/></symbol>
+ <symbol id="send" viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 3-9-3-9m3 9h15"/></symbol>
+ <symbol id="bubble" viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-10 8l-6 2 1-4a9 8 0 1 1 15-6Z"/></symbol>
+ <symbol id="dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.1M16 8h.1M12 12h.1M8 16h.1M16 16h.1"/></symbol>
+ <symbol id="star" viewBox="0 0 24 24"><path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Zm9-2v6m-3-3h6"/></symbol>
+ <symbol id="home" viewBox="0 0 24 24"><path d="m2 11 10-9 10 9m-17-3v13h5v-7h4v7h5V8"/></symbol>
+ <symbol id="mosque" viewBox="0 0 24 24"><path d="M3 21h18M4 21V10h3v11M4 7l1.5-4L7 7M10 21v-7h10v7m-9-7c-4-5 3-6 4-9 1 3 8 4 4 9m-6 7v-2a2 2 0 0 1 4 0v2"/></symbol>
+ <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M9 15l2 2 4-4"/></symbol>
+ <symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+ <symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></symbol>
+ <symbol id="tower" viewBox="0 0 30 180"><path fill="currentColor" d="M7 180V93L3 84h4V55L4 48h5V30L15 0l6 30v18h5l-3 7v29h4l-4 9v87Z"/></symbol>
+</svg>
+<main>
+ <div class="brand"><img src="icon.svg" alt=""> سكينة</div>
+ <header>
+  <button id="menu" aria-label="الإعدادات"><svg><use href="#settings"/></svg></button>
+  <button id="sura">السور</button>
+  <b id="pageTitle" hidden></b>
+  <button id="theme" aria-label="الوضع الليلي">☾</button>
+  <button id="likes" aria-label="المفضلة"><svg><use href="#heart"/></svg></button>
+ </header>
+ <section id="feed" class="view">
+  <div id="rail"><i></i></div>
+  <div class="scenery" aria-hidden="true">
+   <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice">
+    <circle cx="600" cy="210" r="82" fill="#edc58e" opacity=".48"/>
+    <path opacity=".19" d="M0 64Q100 56 210 119T411 165Q475 160 550 193T749 169Q860 110 922 124T1070 72L1200 41V260H0Z"/>
+    <path opacity=".29" d="M0 135Q120 97 269 153T506 205Q570 185 668 200T902 154Q1090 90 1200 103V260H0Z"/>
+    <g opacity=".42">
+     <use href="#tower" x="378" y="52" width="23" height="154"/>
+     <use href="#tower" x="512" y="92" width="19" height="138"/>
+     <path d="M369 222v-40h36v-14h7c-16-29 34-40 37-60 3 20 53 31 37 60h8v16h48v38Z"/>
+     <path d="M448 114V93h2v21zM455 90a7 7 0 1 1-10-9 6 6 0 0 0 10 9"/>
+    </g>
+    <path opacity=".55" d="M0 166Q200 203 315 191T540 227Q690 245 874 181T1200 173V260H0Z"/>
+    <path opacity=".66" d="M0 184Q228 147 420 224T820 225Q1060 171 1200 225V260H0Z"/>
+    <path d="M0 189Q170 170 345 239T820 234Q1000 209 1200 210V260H0Z"/>
+    <path d="M730 91q8-2 12 4 2-8 11-9m22-27q5-1 8 3 2-5 7-6m-84 30q4-1 8 2 2-4 6-5" fill="none" stroke="currentColor" stroke-width="2"/>
+   </svg>
+  </div>
+  <div class="meta"><button id="random" aria-label="آية عشوائية"><svg><use href="#dice"/></svg></button><span id="position"></span><button id="bookmark" aria-label="ضع علامة"><svg><use href="#mark"/></svg></button></div>
+  <article tabindex="0" aria-live="polite"><div><p id="verse">…</p><div id="ref"></div></div></article>
+  <div class="actions">
+   <button id="like" aria-label="إعجاب"><svg><use href="#heart"/></svg></button>
+   <button id="explain"><svg><use href="#book"/></svg> تفسير الآية</button>
+   <button id="share" aria-label="مشاركة"><svg><use href="#send"/></svg></button>
+  </div>
+  <aside>
+   <button id="prev" aria-label="السابق"><svg><use href="#up"/></svg></button>
+   <button id="next" aria-label="التالي"><svg><use href="#down"/></svg></button>
+  </aside>
+ </section>
+ <section id="prayerView" class="view" hidden>
+  <div class="hero">
+   <label><svg><use href="#pin"/></svg><select id="city" aria-label="المدينة"></select></label>
+   <div id="nextPrayer"></div><strong id="nextTime" dir="ltr"></strong>
+   <div id="until"></div>
+  </div>
+  <h2>صلوات اليوم <small id="dateText"></small></h2>
+  <div id="times" class="list"></div>
+  <p class="note">اضغط على الصلاة لتسجيلها في تقويمك. المواقيت تقديرية بتوقيت السعودية حسب طريقة أم القرى. راجع تقويم مسجدك المحلي.</p>
+  <div id="adhanBox" hidden><h2>الأذان</h2><audio id="adhan" controls preload="none"></audio><button id="enableSound"></button><p class="note" id="soundInfo"></p></div>
+ </section>
+ <section id="calendarView" class="view" hidden>
+  <div class="monthBar"><button id="earlier" aria-label="الشهر السابق">❯</button><b id="month"></b><button id="later" aria-label="الشهر التالي">❮</button><button id="today">اليوم</button></div>
+  <div id="dates"></div>
+  <h2 id="selected"></h2>
+  <div id="checks" class="list"></div>
+  <p class="note">سجلّك خاص بك، يُحفظ على هذا الجهاز فقط. يبدأ اليوم عند منتصف الليل بتوقيت السعودية.</p>
+ </section>
+ <section id="studyView" class="view" hidden>
+  <button id="daily" class="hero"><span>آية اليوم</span><strong></strong><span>اقرأ الآن ←</span></button>
+  <h2>خطة سبعة أيام <small id="planStatus"></small></h2>
+  <p class="note">سورة قصيرة كل يوم. اختر يومًا للقراءة، ثم سجّل إتمامك هنا.</p>
+  <div id="plan" class="list"></div>
+  <h2>استكشف حسب الموضوع</h2>
+  <div id="topics"></div>
+ </section>
+ <nav>
+  <button id="read"><svg><use href="#book"/></svg>القرآن</button>
+  <button id="pray"><svg><use href="#mosque"/></svg>الصلاة</button>
+  <button id="journal"><svg><use href="#cal"/></svg>التقويم</button>
+  <button id="learn"><svg><use href="#star"/></svg>تعلّم</button>
+ </nav>
+ <button id="summary"></button>
+ <output hidden></output>
+</main>
+<dialog aria-labelledby="heading"><button id="close" aria-label="إغلاق">×</button><h2 id="heading"></h2><div id="panel"></div></dialog>
+<script src="reader.js"></script>
+<script src="calendar.js"></script>
+<script src="prayers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
