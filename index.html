@@ -10,6 +10,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="discussion.css">
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15"/></symbol>
@@ -51,7 +52,8 @@
   </div>
   <div class="tools">
    <button id="saveCard" aria-label="حفظ البطاقة"><svg><use href="#heart"/></svg></button>
-   <button id="writeNote" aria-label="ملاحظة خاصة"><svg><use href="#bubble"/></svg></button>
+   <button id="writeNote" aria-label="ملاحظة خاصة"><svg viewBox="0 0 24 24"><path d="M13 5H4v16h16v-9M9 15l4-1 9-9-3-3-9 9Z"/></svg></button>
+   <button hidden id="cardComments" aria-label="التعليقات"><svg><use href="#bubble"/></svg></button>
    <button id="deeper">استكشف الآية</button>
    <button id="sendCard" aria-label="مشاركة الآية"><svg><use href="#send"/></svg></button>
   </div>
@@ -80,6 +82,7 @@
   <article tabindex="0" aria-live="polite"><div><p id="verse" dir="rtl" lang="ar">…</p><div id="ref"></div></div></article>
   <div class="actions">
    <button id="like" aria-label="إعجاب"><svg><use href="#heart"/></svg></button>
+   <button hidden id="comments" aria-label="التعليقات"><svg><use href="#bubble"/></svg></button>
    <button id="explain"><svg><use href="#book"/></svg> تفسير الآية</button>
    <button id="share" aria-label="مشاركة"><svg><use href="#send"/></svg></button>
   </div>
@@ -135,6 +138,9 @@
 <script src="names-en.js"></script>
 <script src="studies-en.js"></script>
 <script src="dev-en.js"></script>
+<script src="community-config.js"></script>
+<script src="community.js"></script>
+<script src="discussion.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

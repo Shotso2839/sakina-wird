@@ -387,6 +387,44 @@ function run(uthmani,simple){
   $('deeper').onclick=()=>explore(rows[byId.get(deck[cardIndex].id)])
   $('sendCard').onclick=()=>share(rows[byId.get(deck[cardIndex].id)])
   $('writeNote').onclick=()=>note(deck[cardIndex].id)
+  const demo=!android&&location.protocol!=='file:'&&new URLSearchParams(location.search).get('demo')==='comments'
+    &&globalThis.createDiscussionDemo?.(tr('قارئ تجريبي','Demo reader'))
+  const community=!!(globalThis.showDiscussion&&(demo||(globalThis.communityConfig&&globalThis.connectCommunity)))
+  function discuss(verse){
+    if(demo)return globalThis.showDiscussion({verse,label:label(rows[byId.get(verse)]),connect:demo})
+    if(android||location.protocol==='file:'){
+      const url=new URL('https://shotso2839.github.io/sakina-wird/')
+      url.searchParams.set('dev',en?'en':'ar')
+      url.searchParams.set('community',verse?'comments':'account')
+      if(verse)url.hash=verse
+      openPanel(tr('المجتمع','Community'))
+      $('panel').textContent=tr('يفتح في المتصفح. تبقى المفضلة في التطبيق منفصلة.','Opens in your browser. App favorites stay separate.')
+      item(verse?tr('فتح التعليقات ↗','Open comments ↗'):tr('فتح الحساب ↗','Open account ↗'),url.href)
+      return
+    }
+    if(!navigator.onLine){
+      openPanel(tr('المجتمع','Community'))
+      item(tr('اتصل بالإنترنت ثم أعد المحاولة','Connect to the internet and retry'),()=>discuss(verse))
+      return
+    }
+    globalThis.showDiscussion({
+      verse,label:verse?label(rows[byId.get(verse)]):'',connect:globalThis.connectCommunity,
+      favorites:()=>[...likes],
+      merge:indices=>{
+        for(const n of indices)if(Number.isInteger(n)&&rows[n])likes.add(n)
+        flags()
+        return save('likes',[...likes])
+      }
+    })
+  }
+  if(community){
+    for(const id of ['comments','cardComments']){
+      $(id).hidden=false
+      $(id).setAttribute('aria-label',tr('التعليقات','Comments'))
+    }
+    $('comments').onclick=()=>discuss(rows[pos].id)
+    $('cardComments').onclick=()=>discuss(deck[cardIndex].id)
+  }
   let reviewQueue=[]
   function reviewWord(){
     const card=reviewQueue.shift()
@@ -471,6 +509,7 @@ function run(uthmani,simple){
   })
   $('menu').onclick=()=>{
     openPanel(tr('تصفّح القرآن','Scroll the Quran · Dev mode'))
+    if(community&&!demo)item(tr('حسابي · Google','My account · Google'),()=>discuss(null)).id='account'
     if(globalThis.toggleLanguage)item(en?'Exit dev mode · العربية':'English · Dev mode',globalThis.toggleLanguage).id='langToggle'
     item(tr('المفضلة','Favorites'), $('likes').onclick)
     if(Number.isInteger(bookmark)&&rows[bookmark])item(tr('علامتي: ','Bookmark: ')+label(rows[bookmark]),()=>show(bookmark))
@@ -500,6 +539,13 @@ function run(uthmani,simple){
     item(tr('خط نوتو العربي','Noto Arabic')+' · OFL ↗','https://github.com/notofonts/arabic')
     item(tr('الخصوصية','Privacy'),()=>{
       openPanel(tr('الخصوصية','Privacy'))
+      if(community&&!demo){
+        $('panel').textContent=tr(
+          'تبقى الملاحظات وسجلّ الصلاة والبطاقات وموضع القراءة على جهازك. عند فتح المجتمع يتصل المتصفح بخدمات Google وFirebase. التعليقات والأسماء المستعارة ومعرّفات الكتّاب والتوقيت وعدد الإعجابات عامة. تُحفظ قائمة الحظر والمفضلة التي تختار مزامنتها في حسابك. تصل البلاغات إلى المشرفين. مسح بيانات الجهاز لا يحذف التعليقات. قد يسجل المستضيف بيانات الاتصال.',
+          'Notes, prayer history, cards and reading position stay on this device. Opening Community connects to Google and Firebase. Comments, aliases, author IDs, timestamps and like counts are public. Blocks and favorites you choose to sync are private to your account. Moderators can access reports. Clearing this device does not delete posts. Hosting providers may log connections.')
+        item(tr('خصوصية Google ↗','Google privacy ↗'),'https://policies.google.com/privacy')
+        return
+      }
       if(en)return $('panel').textContent='City, prayer log, plans, saved cards, favorites, bookmark, notes and reading position stay on this device. Clearing site or app data removes them. Hosting providers may log connections. External sites have their own privacy policies.'+(counter?' GoatCounter records visit sources and actions without verse text or numbers.':'')
       $('panel').textContent='تُحفظ المدينة وسجلّ الصلاة وخطط القراءة والمفضلة والعلامة وموضع القراءة والبطاقات وملاحظاتك على جهازك فقط. مسح بيانات التطبيق أو الموقع يحذفها. قد يسجل المستضيف بيانات الاتصال. عند فتح رابط خارجي تنطبق سياسة الموقع الآخر.'+(counter?' نستخدم GoatCounter لإحصاء الزيارات والتفاعلات حسب مصدر الزيارة دون إرسال نص الآية أو رقمها.':'')
     })
@@ -522,6 +568,15 @@ function run(uthmani,simple){
   switchTab('read')
   show(pos)
   if(initialDiscover)switchTab('discover')
+  if(community&&!android&&location.protocol!=='file:'){
+    const url=new URL(location.href)
+    const action=url.searchParams.get('community')
+    if((action==='account'&&!demo)||(action==='comments'&&location.hash==='#'+rows[pos].id)){
+      url.searchParams.delete('community')
+      history.replaceState(null,'',url)
+      discuss(action==='account'?null:rows[pos].id)
+    }
+  }
   track('open')
   try{
     if(!globalThis.Calendar)throw Error('calendar unavailable')
